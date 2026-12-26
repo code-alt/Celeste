@@ -1,6 +1,8 @@
 # Celeste
 Chords the *algorithmic* way. Celeste writes progressions, voices them across as many MIDI devices as you want, and sequences bass, arps, melodies and drums on top so they can grow into a whole song.
 
+Play it at https://code-alt.github.io/Celeste/
+
 # How it works
 - **Sections** go across, **tracks** go down. Each cell picks a pattern (A to D) or silence.
 - **Everything follows the chords.** Change a chord and the bass, arp and melody move with it.
@@ -54,7 +56,9 @@ Clone the repo
 Run `npm i && npm run dev`
 
 # To put it on a website
-Run `npm run build` and upload everything inside `build/`, to the top of the site or to any folder in it. The site has to use HTTPS, or offline use, MIDI and microphones stay off.
+Every push to `main` tests it, builds it and publishes it to GitHub Pages. The steps are in `.github/workflows/pages.yml`.
+
+For any other host, run `npm run build` and upload everything inside `build/`, to the top of the site or to any folder in it. The site has to use HTTPS, or offline use, MIDI and microphones stay off.
 
 The offline copy is only made by a real build, not by `npm run dev`. To try it on your own computer, run `npm run build && npm run preview`.
 
