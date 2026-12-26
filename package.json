@@ -1,5 +1,5 @@
 {
-	"name": "Celest",
+	"name": "celeste",
 	"version": "0.0.1",
 	"private": true,
 	"type": "module",
@@ -11,6 +11,7 @@
 		"dev": "vite dev",
 		"build": "vite build",
 		"preview": "vite preview",
+		"test": "node --test tests/engine.test.js tests/notes.test.js",
 		"prepare": "svelte-kit sync || echo ''"
 	},
 	"devDependencies": {

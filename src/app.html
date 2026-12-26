@@ -4,15 +4,27 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="text-scale" content="scale" />
-    <title>Celest</title>
+    <title>Celeste</title>
+    <meta
+      name="description"
+      content="A sequencer that writes chords and builds songs around them, in your browser."
+    />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="%sveltekit.assets%/icons/apple-touch.png" />
     <script>
+      // The app only knows itself by its folder, so tidy the address first.
+      if (location.pathname.endsWith("/index.html")) {
+        history.replaceState(null, "", "./" + location.search);
+      }
       try {
-        const mode = localStorage.getItem("theme") ?? "auto";
+        const mode = localStorage.getItem("celeste-theme") ?? "auto";
         const dark =
           mode === "dark" ||
           (mode === "auto" &&
             window.matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.classList.toggle("dark", dark);
+        if (dark) document.querySelector("[name=theme-color]").content = "#000000";
       } catch {}
     </script>
     %sveltekit.head%

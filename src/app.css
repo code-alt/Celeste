@@ -10,3 +10,96 @@
 .scrollbar-hidden::-webkit-scrollbar {
   display: none;
 }
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  button,
+  summary,
+  select {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-cyan-500);
+    outline-offset: 1px;
+  }
+
+  input[type="range"],
+  input[type="checkbox"] {
+    accent-color: var(--color-cyan-700);
+  }
+
+  html.dark input {
+    accent-color: var(--color-cyan-500);
+  }
+}
+
+@layer components {
+  /* Matches the panel behind it, for labels that stay put while the rest scrolls. */
+  .pinned {
+    @apply sticky left-0 z-10 bg-white shadow-[-12px_0_0_white] dark:bg-[#010309] dark:shadow-[-12px_0_0_#010309];
+  }
+
+  .panel {
+    @apply rounded-lg border border-slate-300 bg-white dark:border-slate-700/70 dark:bg-slate-950/40;
+  }
+
+  .panel-title {
+    @apply text-sm font-medium text-slate-900 dark:text-slate-100;
+  }
+
+  .field {
+    @apply h-9 rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-900 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100;
+  }
+
+  .label {
+    @apply text-sm text-slate-600 dark:text-slate-400;
+  }
+
+  .btn {
+    @apply inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-slate-300 px-3 text-sm whitespace-nowrap text-slate-800 transition-colors hover:border-cyan-500 hover:text-cyan-700 disabled:pointer-events-none disabled:opacity-40 dark:border-slate-700 dark:text-slate-200 dark:hover:border-cyan-400 dark:hover:text-cyan-300;
+  }
+
+  .btn-main {
+    @apply border-cyan-500 bg-cyan-500 font-medium text-slate-950 hover:border-cyan-400 hover:bg-cyan-400 hover:text-slate-950 dark:border-cyan-500 dark:text-slate-950 dark:hover:text-slate-950;
+  }
+
+  .btn-danger {
+    @apply border-red-300 text-red-700 hover:border-red-500 hover:text-red-700 dark:border-red-400/50 dark:text-red-300 dark:hover:border-red-400 dark:hover:text-red-200;
+  }
+
+  .segment {
+    @apply h-9 min-w-9 border-y border-l border-slate-300 px-2.5 text-sm text-slate-700 first:rounded-l-md last:rounded-r-md last:border-r hover:text-cyan-700 dark:border-slate-700 dark:text-slate-300 dark:hover:text-cyan-300;
+  }
+
+  .fader {
+    direction: rtl;
+    writing-mode: vertical-lr;
+    @apply h-full w-5 cursor-ns-resize;
+  }
+
+  .segment[aria-pressed="true"] {
+    @apply bg-cyan-500 font-medium text-slate-950 dark:text-slate-950;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

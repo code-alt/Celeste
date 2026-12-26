@@ -15,6 +15,10 @@ export default defineConfig({
       compilerOptions: {
         runes: true,
       },
+      // src/lib/offline.svelte.js registers it, so it can say when a new version is ready.
+      serviceWorker: {
+        register: false,
+      },
     }),
     tailwindcss(),
   ],
