@@ -49,7 +49,7 @@
     </select>
     <button
       type="button"
-      class={["btn touch-none", app.fill && "btn-main"]}
+      class={["btn select-none touch-none", app.fill && "btn-main"]}
       aria-pressed={app.fill}
       title="Hold for a drum fill, and to play steps set to fills. Or hold F."
       onpointerdown={(event) => {
