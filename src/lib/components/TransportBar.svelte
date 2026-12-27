@@ -3,6 +3,7 @@
   import { TIME_SIGNATURES } from "#lib/engine/patterns.js";
   import { MODES, ROOT_LABELS } from "#lib/engine/theory.js";
   import { offline } from "#lib/offline.svelte.js";
+  import DeviceTiming from "./DeviceTiming.svelte";
   import Menu from "./Menu.svelte";
   import Row from "./Row.svelte";
   import Slider from "./Slider.svelte";
@@ -227,6 +228,9 @@
               {/each}
             </select>
           </Row>
+          {#if clockName}
+            <DeviceTiming device={clockName} />
+          {/if}
           <Slider
             label="Swing"
             hint="Pushes every other 16th later."

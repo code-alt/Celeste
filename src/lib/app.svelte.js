@@ -52,9 +52,11 @@ const STORE = "celest-project";
 const THEME = "celeste-theme";
 const MIDDLE_C = "celeste-middle-c";
 const MIXER = "celeste-show-mixer";
+const TIMING = "celeste-timing";
 // Set while the project in this browser is also in a file, or has never been touched.
 const FILED = "celeste-filed";
 const HISTORY = 100;
+const UNNAMED = "Unnamed MIDI device";
 // The song a first visit opens with.
 const FIRST_SONG = 51;
 
@@ -78,6 +80,8 @@ class App {
   themeMode = $state("auto");
   middleC = $state(4);
   showMixer = $state(true);
+  /** MIDI device name to { ms, heard }. It belongs to the room, not the project. */
+  timing = $state({});
   fill = $state(false);
   /** A copied step: { level, info }. */
   clip = $state.raw(null);
@@ -114,6 +118,7 @@ class App {
   #quiet = false;
   #midi = null;
   #painter;
+  #startAt = 0;
   #holding = false;
   #knobs = new Map();
   /** Ticks over whenever a sound file finishes loading. */
@@ -124,6 +129,7 @@ class App {
     this.router = new Router(
       () => this.project,
       (id) => this.sounds.buffer(id),
+      (name) => this.timingOf(name || UNNAMED),
     );
     this.live = new LiveInputs(this.router.audio, () => {
       this.inputDevices = this.live.devices;
@@ -147,6 +153,7 @@ class App {
     this.applyTheme();
     this.middleC = localStorage.getItem(MIDDLE_C) === "3" ? 3 : 4;
     this.showMixer = localStorage.getItem(MIXER) !== "no";
+    this.timing = JSON.parse(localStorage.getItem(TIMING)) ?? {};
     const scheme = window.matchMedia("(prefers-color-scheme: dark)");
     const onScheme = () => this.applyTheme();
     scheme.addEventListener("change", onScheme);
@@ -186,10 +193,9 @@ class App {
 
     const flush = () => this.#commit();
     window.addEventListener("pagehide", flush);
-    // Browsers keep sound off until the first click, even for a live input.
-    const wake = () => {
-      if (this.live.streams.size) this.router.audio.wake();
-    };
+    // Browsers keep sound off until the first click. Waking on any click gives the
+    // sound card time to settle before Start.
+    const wake = () => this.router.audio.wake();
     window.addEventListener("pointerdown", wake);
     this.#connectMidi();
 
@@ -217,15 +223,24 @@ class App {
   }
 
   play(index = 0) {
-    this.router.start();
     this.#clearView();
     this.playing = true;
-    this.transport.start(index);
+    this.#startAt = index;
+    const settling = this.router.start();
+    if (settling) settling.then(() => this.#begin());
+    else this.#begin();
+  }
+
+  #begin() {
+    // Someone may have pressed Stop, or Stop and Start, while we waited.
+    if (!this.playing || this.transport.playing) return;
+    this.transport.start(this.#startAt);
     this.#paint();
   }
 
   stop() {
-    this.transport.stop();
+    if (this.transport.playing) this.transport.stop();
+    else this.router.audio.release();
     this.#ended();
   }
 
@@ -235,6 +250,10 @@ class App {
     if (index === -1) return;
     if (!this.playing) {
       this.play(index);
+      return;
+    }
+    if (!this.transport.playing) {
+      this.#startAt = index;
       return;
     }
     this.queuedId = sectionId;
@@ -847,6 +866,19 @@ class App {
     localStorage.setItem(MIXER, on ? "yes" : "no");
   }
 
+  /** Until told otherwise, a device is heard through a live input if one is on. */
+  timingOf(name) {
+    const listening = this.project.inputs.some(
+      ({ id, mute }) => !mute && this.inputStatus[id] === "live",
+    );
+    return { ms: 0, heard: listening ? "input" : "direct", ...this.timing[name] };
+  }
+
+  setTiming(name, changes) {
+    this.timing[name] = { ...this.timing[name], ...changes };
+    localStorage.setItem(TIMING, JSON.stringify(this.timing));
+  }
+
   setTheme(mode) {
     this.themeMode = mode;
     localStorage.setItem(THEME, mode);
@@ -891,7 +923,7 @@ class App {
         this.router.outputs = new Map(this.#midi.outputs);
         this.outputs = Array.from(this.#midi.outputs.values(), ({ id, name }) => ({
           id,
-          name: name || "Unnamed MIDI device",
+          name: name || UNNAMED,
         }));
       };
       update();

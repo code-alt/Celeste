@@ -2,6 +2,7 @@
 // channel with an EQ and a fader; reverb, delay and the master are shared.
 
 import { SAMPLES, gainOf, releaseTime } from "./params.js";
+import { AudioClock } from "./timing.js";
 import { drumVoice, sampleVoice, synthVoice } from "./voices.js";
 
 const MAX_VOICES = 64;
@@ -23,7 +24,7 @@ export class AudioEngine {
     this.live = new Set();
     this.plugged = new Map();
     this.targets = new WeakMap();
-    this.offset = null;
+    this.clock = null;
     this.mix = null;
     this.playing = false;
   }
@@ -34,10 +35,33 @@ export class AudioEngine {
     if (this.context?.state === "suspended") this.context.resume();
   }
 
+  /** Resolves once the sound card keeps steady time, or has had long enough. */
+  async settle() {
+    const end = performance.now() + 900;
+    while (!this.clock.settled && performance.now() < end) {
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      this.clock.watch();
+    }
+  }
+
+  /** Milliseconds between scheduling a sound for now and hearing it. */
+  get latency() {
+    return this.clock?.latency ?? 0;
+  }
+
+  /** What the slowest live input says it adds on its way in, in ms. */
+  get inputLatency() {
+    const seconds = [...this.plugged.values()].map(
+      ({ stream }) => stream.getAudioTracks()[0]?.getSettings().latency ?? 0,
+    );
+    return Math.max(0, ...seconds) * 1000;
+  }
+
   build() {
     if (!window.AudioContext) return;
     const context = new AudioContext({ latencyHint: "interactive" });
     this.context = context;
+    this.clock = new AudioClock(context);
 
     const limiter = context.createDynamicsCompressor();
     limiter.threshold.value = -12;
@@ -281,20 +305,12 @@ export class AudioEngine {
 
   // --- Notes -----------------------------------------------------------------
 
-  /** Turn a page timestamp into audio time, without chasing clock jitter. */
-  timeFor(time) {
-    const { currentTime } = this.context;
-    const offset = currentTime - performance.now() / 1000;
-    if (this.offset === null || Math.abs(offset - this.offset) > 0.04) this.offset = offset;
-    else this.offset += (offset - this.offset) * 0.02;
-    return Math.max(currentTime, time / 1000 + this.offset);
-  }
-
+  /** time: when it should be heard. */
   play(message, time) {
     if (!this.context) return;
     const { kind, note, lane, velocity, locks } = message;
     const { id } = message.track;
-    const at = this.timeFor(time);
+    const at = Math.max(this.context.currentTime, this.clock.at(time));
 
     if (kind === "cut") {
       for (const voice of this.live) {

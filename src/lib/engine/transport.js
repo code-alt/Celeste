@@ -1,13 +1,14 @@
 // The clock. Every tick it looks a little way ahead, asks the performer for the
 // steps that fall inside that window, and hands them over with exact timestamps.
-// Ticks can be late or uneven without moving a single note.
+// Ticks can be late or uneven without moving a single note. Every time in here is
+// when something should be heard; the router works out when to send it.
 
 import { NoteLedger, routesFor } from "./ledger.js";
 import { Performer } from "./performer.js";
 
 const TICK = 25;
-// Chrome cannot take back MIDI it has already queued, so stay close to the
-// present while someone might press Stop, and keep more in hand when hidden.
+// Stay close to the present while someone might press Stop or change something,
+// and keep more in hand when hidden.
 const LOOKAHEAD = 120;
 const LOOKAHEAD_HIDDEN = 400;
 // Behind by more than this means the computer slept. Pick up from now instead
@@ -21,7 +22,7 @@ const CLOCK_STOP = 0xfc;
 
 export class Transport {
   /**
-   * router: { play(message, time), clock(byte, time), stop(time) }
+   * router: a Router, or anything with its prepare, play, clock, flush and stop.
    * onFrame(frame, time, messages) runs ahead of time, when a step is scheduled.
    */
   constructor({ getProject, router, onFrame, onEnd, onChords, nextSeed }) {
@@ -53,7 +54,8 @@ export class Transport {
     this.playing = true;
     this.finishing = null;
     this.position = 0;
-    this.time = performance.now() + START_DELAY;
+    const now = performance.now();
+    this.time = now + START_DELAY + this.router.prepare(now);
     this.router.clock(CLOCK_START, this.time - 3);
     this.startTicking();
     this.holdAwake();
@@ -78,13 +80,7 @@ export class Transport {
     this.playing = false;
     this.stopTicking();
     this.releaseAwake?.();
-    // Anything already queued ends just after its own note-on.
-    const time = Math.max(performance.now(), this.time ?? 0) + 5;
-    for (const message of this.ledger.releaseAll(this.position)) {
-      this.router.play(message, time);
-    }
-    this.router.clock(CLOCK_STOP, time);
-    this.router.stop(time);
+    this.router.stop(this.ledger.releaseAll(this.position), CLOCK_STOP, performance.now());
   }
 
   startTicking() {
@@ -128,8 +124,11 @@ export class Transport {
   tick() {
     if (!this.playing) return;
     const now = performance.now();
+    const ahead = document.hidden ? LOOKAHEAD_HIDDEN : LOOKAHEAD;
+    const lead = this.router.prepare(now);
 
     if (this.finishing !== null) {
+      this.router.flush(now + ahead);
       if (now >= this.finishing) {
         this.stop();
         this.onEnd?.();
@@ -137,13 +136,11 @@ export class Transport {
       return;
     }
 
-    if (this.time < now - TOO_LATE) this.time = now + 10;
+    if (this.time - lead < now - TOO_LATE) this.time = now + lead + 10;
     // Notes nudged ahead of their step need that much more notice.
-    const horizon =
-      now +
-      (document.hidden ? LOOKAHEAD_HIDDEN : LOOKAHEAD) +
-      this.performer.early * this.stepLength();
+    const horizon = now + ahead + lead + this.performer.early * this.stepLength();
     while (this.finishing === null && this.time < horizon) this.schedule();
+    this.router.flush(now + ahead);
   }
 
   schedule() {
@@ -155,7 +152,7 @@ export class Transport {
       for (const message of this.ledger.releaseAll(this.position)) {
         this.router.play(message, timeOf(message.position));
       }
-      this.finishing = this.time;
+      this.finishing = this.time + this.router.tail;
       return;
     }
 

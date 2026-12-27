@@ -11,7 +11,7 @@
 		"dev": "vite dev",
 		"build": "vite build",
 		"preview": "vite preview",
-		"test": "node --test tests/engine.test.js tests/notes.test.js",
+		"test": "node --test tests/engine.test.js tests/notes.test.js tests/timing.test.js",
 		"prepare": "svelte-kit sync || echo ''"
 	},
 	"devDependencies": {

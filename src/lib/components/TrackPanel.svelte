@@ -5,6 +5,7 @@
   import { ARP_ORDERS, BUILT_IN, ROLES, SAMPLES } from "#lib/engine/project.js";
   import { MIN_SPAN, resolveChord } from "#lib/engine/theory.js";
   import { RANGES, rangeId, tonesInRange } from "#lib/engine/voicing.js";
+  import DeviceTiming from "./DeviceTiming.svelte";
   import Routing from "./Routing.svelte";
   import Row from "./Row.svelte";
   import Slider from "./Slider.svelte";
@@ -113,7 +114,9 @@
           {/each}
         </select>
       </Row>
-      {#if !found}
+      {#if found}
+        <DeviceTiming device={found.name} />
+      {:else}
         <p class="text-xs text-amber-700 dark:text-amber-300">
           This device is not connected, so the track is silent.
         </p>
