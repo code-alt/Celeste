@@ -52,6 +52,8 @@ const STORE = "celest-project";
 const THEME = "celeste-theme";
 const MIDDLE_C = "celeste-middle-c";
 const MIXER = "celeste-show-mixer";
+// Set while the project in this browser is also in a file, or has never been touched.
+const FILED = "celeste-filed";
 const HISTORY = 100;
 // The song a first visit opens with.
 const FIRST_SONG = 51;
@@ -85,6 +87,8 @@ class App {
   inputStatus = $state.raw({});
   canUndo = $state(false);
   canRedo = $state(false);
+  /** What to do once someone decides whether to save the project it replaces. */
+  replacing = $state.raw(null);
 
   meter = $derived(meterOf(this.project.timeSignature));
   track = $derived(
@@ -102,6 +106,8 @@ class App {
   #lights = [];
   #lit = new Map();
   #saved = "";
+  /** The project as it was last saved to a file, opened or made. */
+  #filed = "";
   #undo = [];
   #redo = [];
   #saveTimer;
@@ -145,14 +151,17 @@ class App {
     const onScheme = () => this.applyTheme();
     scheme.addEventListener("change", onScheme);
 
+    let filed = true;
     try {
       const stored = localStorage.getItem(STORE);
+      filed = !stored || localStorage.getItem(FILED) === "yes";
       if (stored) this.project = readProject(JSON.parse(stored));
     } catch (error) {
       console.warn("Could not load the last project:", error);
       this.notice = "Your last project could not be read, so this is a new one.";
     }
     this.#saved = JSON.stringify(plain(this.project));
+    this.#filed = filed ? this.#saved : "";
     this.sounds.sweep(soundsIn(this.project).map(({ soundId }) => soundId));
     this.live.resume(plain(this.project.inputs));
 
@@ -330,6 +339,9 @@ class App {
       this.#undo.push(this.#saved);
       if (this.#undo.length > HISTORY) this.#undo.shift();
       this.#redo = [];
+    } else if (this.#saved === this.#filed) {
+      // Chords a song writes for itself are not changes anyone needs to save.
+      this.#filed = json;
     }
     this.#quiet = false;
     this.#remember(json);
@@ -341,9 +353,21 @@ class App {
     this.canRedo = this.#redo.length > 0;
     try {
       localStorage.setItem(STORE, json);
+      this.#markFiled();
     } catch {
       this.notice = "This browser is out of storage. Save your project to a file.";
     }
+  }
+
+  #markFiled() {
+    if (this.#saved === this.#filed) localStorage.setItem(FILED, "yes");
+    else localStorage.removeItem(FILED);
+  }
+
+  /** True when closing or replacing the project would leave changes in no file. */
+  hasUnsavedChanges() {
+    this.#commit();
+    return this.#saved !== this.#filed;
   }
 
   undo() {
@@ -368,11 +392,21 @@ class App {
 
   // --- Projects and files ----------------------------------------------------
 
+  /** Runs the action now, or after asking if there are changes to save first. */
+  #replace(action) {
+    if (this.hasUnsavedChanges()) this.replacing = action;
+    else action();
+  }
+
   open(project) {
     const restart = this.playing;
     if (restart) this.stop();
     this.#commit();
     this.project = project;
+    this.#filed = JSON.stringify(plain(this.project));
+    // Store it before it plays, or chords it writes at once would hide this from undo.
+    this.#quiet = false;
+    this.#commit();
     this.trackId = project.tracks[0]?.id ?? "";
     this.sectionId = project.sections[0].id;
     this.chordId = "";
@@ -387,14 +421,20 @@ class App {
   }
 
   newSong({ keepTracks }) {
-    if (!keepTracks) this.open(composeSong());
-    else {
-      const tracks = this.project.tracks.length ? plain(this.project.tracks) : null;
-      this.open(this.#keepRig(composeSong({ tracks })));
-    }
+    this.#replace(() => {
+      if (!keepTracks) this.open(composeSong());
+      else {
+        const tracks = this.project.tracks.length ? plain(this.project.tracks) : null;
+        this.open(this.#keepRig(composeSong({ tracks })));
+      }
+    });
   }
 
   newDrift({ keepTracks }) {
+    this.#replace(() => this.#drift(keepTracks));
+  }
+
+  #drift(keepTracks) {
     const tracks = keepTracks ? plain(this.project.tracks) : null;
     // Existing patterns follow the current time signature; drift is in 4/4.
     if (tracks) {
@@ -410,7 +450,7 @@ class App {
   }
 
   newBlank() {
-    this.open(blankProject());
+    this.#replace(() => this.open(blankProject()));
   }
 
   #download(contents, type, extension) {
@@ -425,10 +465,14 @@ class App {
 
   /** Sound files go along for the ride, so the file works on another computer. */
   async saveFile() {
+    this.#commit();
     const project = plain(this.project);
+    const json = this.#saved;
     const sounds = await this.sounds.pack(soundsIn(project).map(({ soundId }) => soundId));
     const contents = JSON.stringify(sounds.length ? { ...project, sounds } : project, null, 1);
     this.#download(contents, "application/json", ".celeste.json");
+    this.#filed = json;
+    this.#markFiled();
   }
 
   exportMidi() {
@@ -437,18 +481,22 @@ class App {
 
   async openFile(file) {
     if (!file) return;
+    let raw, project;
     try {
-      const raw = JSON.parse(await file.text());
-      const project = readProject(raw);
+      raw = JSON.parse(await file.text());
+      project = readProject(raw);
+    } catch {
+      this.notice = `${file.name} is not a Celeste project.`;
+      return;
+    }
+    this.#replace(async () => {
       const ids = await this.sounds.unpack(raw.sounds);
       for (const sound of soundsIn(project)) {
         sound.soundId = ids.get(sound.soundId) ?? sound.soundId;
       }
       this.open(project);
       this.live.resume(plain(project.inputs));
-    } catch {
-      this.notice = `${file.name} is not a Celeste project.`;
-    }
+    });
   }
 
   /** Files dropped anywhere: a project opens, sounds become new tracks. */

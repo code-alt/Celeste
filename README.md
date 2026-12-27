@@ -20,6 +20,10 @@ Play it at https://code-alt.github.io/Celeste/
 - Sound files stay in your browser and are saved inside project files. The mixer can be hidden in Settings.
 - MIDI export contains notes and controllers, not audio.
 
+# Saving
+- Your project stays in this browser as you work. **File > Save project** puts it in a file, which is the copy to keep or move to another computer.
+- Starting or opening another project asks first if yours has changes that aren't in a file. So does closing the page, though phones often skip that one.
+
 # Offline
 - Celeste is an installable web app. Open it once with a connection and it keeps working without one, including your project and sound files.
 - To install it, use **Settings > Install as an app** in Chrome or Edge, or **Share > Add to Home Screen** on an iPhone or iPad.

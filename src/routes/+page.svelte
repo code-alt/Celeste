@@ -4,6 +4,7 @@
   import Mixer from "#lib/components/Mixer.svelte";
   import NowPlaying from "#lib/components/NowPlaying.svelte";
   import PatternEditor from "#lib/components/PatternEditor.svelte";
+  import SavePrompt from "#lib/components/SavePrompt.svelte";
   import SectionEditor from "#lib/components/SectionEditor.svelte";
   import SongGrid from "#lib/components/SongGrid.svelte";
   import TrackPanel from "#lib/components/TrackPanel.svelte";
@@ -19,7 +20,7 @@
     target.matches?.("input:not([type=range], [type=checkbox]), select, textarea");
 
   function shortcuts(event) {
-    if (isTyping(event.target)) return;
+    if (app.replacing || isTyping(event.target)) return;
     const command = event.ctrlKey || event.metaKey;
 
     if (command && event.key.toLowerCase() === "z") {
@@ -55,6 +56,11 @@
     app.dropFiles([...event.dataTransfer.files]);
   }
 
+  /** The browser shows its own message. It doesn't let pages write one. */
+  function leaving(event) {
+    if (!offline.reloading && app.hasUnsavedChanges()) event.preventDefault();
+  }
+
   /** A clicked button keeps focus, which would steal Space from Start and Stop. */
   function letGo(event) {
     const control = event.target.closest?.("button, input[type=checkbox]");
@@ -66,6 +72,7 @@
   onkeydown={shortcuts}
   onkeyup={(event) => event.code === "KeyF" && endFill()}
   onblur={endFill}
+  onbeforeunload={leaving}
   onpointerup={letGo}
   ondragover={(event) => event.preventDefault()}
   ondrop={drop}
@@ -90,7 +97,7 @@
       class="panel flex items-center justify-between gap-3 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
       role="status"
     >
-      A new version of Celeste is ready. Your project is saved.
+      A new version of Celeste is ready. Your project will still be here.
       <span class="flex gap-2">
         <button type="button" class="btn h-8" onclick={() => (offline.update = false)}>Later</button>
         <button type="button" class="btn btn-main h-8" onclick={() => offline.useNewVersion()}>
@@ -123,3 +130,7 @@
     <Mixer />
   {/if}
 </div>
+
+{#if app.replacing}
+  <SavePrompt />
+{/if}

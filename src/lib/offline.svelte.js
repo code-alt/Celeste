@@ -12,7 +12,8 @@ class Offline {
 
   #registration = null;
   #prompt = null;
-  #reloading = false;
+  /** True once someone has asked for the new version. */
+  reloading = false;
 
   constructor() {
     if (typeof window === "undefined") return;
@@ -32,7 +33,7 @@ class Offline {
   async start() {
     if (dev || this.#registration || !("serviceWorker" in navigator)) return;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (this.#reloading) location.reload();
+      if (this.reloading) location.reload();
     });
     this.status = "saving";
     try {
@@ -53,9 +54,9 @@ class Offline {
     this.update = Boolean(active && waiting);
   };
 
-  /** Switch to the new version. The project is saved as the page closes. */
+  /** Switch to the new version. The project is still there after the reload. */
   useNewVersion() {
-    this.#reloading = true;
+    this.reloading = true;
     const { waiting } = this.#registration;
     if (waiting) waiting.postMessage("use-new-version");
     else location.reload();
